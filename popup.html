@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN" class="is-booting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时间管理</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="date-block" aria-live="polite">
+        <h1 class="date" id="dateLabel">今天</h1>
+        <span class="weekday" id="weekdayLabel"></span>
+      </div>
+      <nav class="date-nav" aria-label="切换日期">
+        <button class="today-btn" id="todayBtn" type="button" hidden>回到今天</button>
+        <button class="icon-btn" id="prevBtn" type="button" aria-label="前一天" title="前一天">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M9.5 3.75 5.25 8l4.25 4.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="nextBtn" type="button" aria-label="后一天" title="后一天">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6.5 3.75 10.75 8 6.5 12.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <section class="top-section" id="topSection" aria-labelledby="top3Heading">
+        <div class="section-head">
+          <h2 class="section-title" id="top3Heading">三件最重要的事</h2>
+          <div class="section-actions">
+            <span class="count" id="top3Count" hidden></span>
+            <button class="icon-btn collapse-btn" id="top3Toggle" type="button" aria-expanded="true" aria-controls="top3List" aria-label="收起三件最重要的事" title="收起">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4 9.5 8 5.5l4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <ol class="top3-list" id="top3List">
+          <li class="top3-row">
+            <span class="row-num" aria-hidden="true">1</span>
+            <input class="row-input" id="topInput0" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="第一件最重要的事" aria-label="第一件最重要的事">
+            <label class="check-hit">
+              <input class="check" id="topCheck0" type="checkbox" aria-label="完成第 1 件事">
+            </label>
+          </li>
+          <li class="top3-row">
+            <span class="row-num" aria-hidden="true">2</span>
+            <input class="row-input" id="topInput1" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="第二件最重要的事" aria-label="第二件最重要的事">
+            <label class="check-hit">
+              <input class="check" id="topCheck1" type="checkbox" aria-label="完成第 2 件事">
+            </label>
+          </li>
+          <li class="top3-row">
+            <span class="row-num" aria-hidden="true">3</span>
+            <input class="row-input" id="topInput2" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="第三件最重要的事" aria-label="第三件最重要的事">
+            <label class="check-hit">
+              <input class="check" id="topCheck2" type="checkbox" aria-label="完成第 3 件事">
+            </label>
+          </li>
+        </ol>
+    </section>
+
+    <main class="main" id="main">
+      <section class="section" aria-labelledby="planHeading">
+        <div class="section-head">
+          <div class="section-label">
+            <h2 class="section-title" id="planHeading" tabindex="-1">日程</h2>
+            <span class="count" id="planCount" hidden></span>
+          </div>
+          <button class="btn btn-primary add-plan-btn" id="addPlanBtn" type="button" aria-controls="planFormSlot" aria-expanded="false">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 8h8M8 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            新增事项
+          </button>
+        </div>
+        <div class="plan-form-slot" id="planFormSlot"></div>
+        <p class="timeline-empty-hint" id="planEmpty" hidden>还没有日程。点击「新增事项」，或双击时间轴上的空白处。</p>
+        <div class="timeline" id="timeline" role="group" aria-label="日程时间轴" title="双击空白处新建事项" hidden></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" hidden>
+    <span class="toast-msg" id="toastMsg"></span>
+    <button class="toast-action" id="toastAction" type="button" hidden>撤销</button>
+  </div>
+  <span class="sr-only" id="liveStatus" role="status" aria-live="polite"></span>
+
+  <template id="timeBlockTpl">
+    <div class="time-block">
+      <div class="time-move-handle" role="slider" tabindex="0" aria-orientation="vertical" aria-label="移动整个事项"></div>
+      <div class="time-handle time-handle-start" role="slider" tabindex="0" aria-orientation="vertical" aria-label="调整开始时间">
+        <span class="handle-time handle-time-start" aria-hidden="true"></span>
+        <span class="handle-grip" aria-hidden="true"></span>
+      </div>
+      <div class="time-block-main">
+        <span class="block-title"></span>
+        <input class="block-title-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-label="事项名称" hidden>
+        <button class="block-edit-btn" type="button" aria-label="编辑时间段" title="编辑时间段">
+          <svg class="block-edit-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m9.3 3.2 3.5 3.5M3.1 11.3l.5-2.6 6.2-6.2a1.15 1.15 0 0 1 1.63 0l1.06 1.06a1.15 1.15 0 0 1 0 1.63l-6.2 6.2-2.6.5a.6.6 0 0 1-.7-.7Z" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <span class="block-duration" aria-hidden="true"></span>
+      <label class="block-check-hit">
+        <input class="check block-check" type="checkbox" aria-label="完成事项">
+      </label>
+      <div class="time-handle time-handle-end" role="slider" tabindex="0" aria-orientation="vertical" aria-label="调整结束时间">
+        <span class="handle-time handle-time-end" aria-hidden="true"></span>
+        <span class="handle-grip" aria-hidden="true"></span>
+      </div>
+    </div>
+  </template>
+
+  <template id="planEditorTpl">
+    <div class="plan-editor-item">
+      <form class="plan-form" novalidate>
+        <input class="form-title" type="text" name="title" maxlength="120" autocomplete="off" spellcheck="false" placeholder="要做什么？" aria-label="事项名称" aria-describedby="planFormError" required>
+        <div class="time-row">
+          <label class="time-field">
+            <span>开始时间</span>
+            <input class="time-input" type="time" name="start" step="60" required aria-describedby="planFormError">
+          </label>
+          <label class="time-field">
+            <span>结束时间</span>
+            <input class="time-input" type="time" name="end" step="60" required aria-describedby="planFormError">
+          </label>
+        </div>
+        <p class="form-error" id="planFormError" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="btn btn-text btn-danger" type="button" data-action="delete" hidden>删除</button>
+          <span class="form-spacer"></span>
+          <button class="btn btn-text" type="button" data-action="cancel">取消</button>
+          <button class="btn btn-primary" type="submit">添加</button>
+        </div>
+      </form>
+    </div>
+  </template>
+
+  <script src="popup.js"></script>
+</body>
+</html>
