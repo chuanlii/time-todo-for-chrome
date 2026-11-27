@@ -72,18 +72,27 @@
             <h2 class="section-title" id="planHeading" tabindex="-1">日程</h2>
             <span class="count" id="planCount" hidden></span>
           </div>
-          <button class="btn btn-primary add-plan-btn" id="addPlanBtn" type="button" aria-controls="planFormSlot" aria-expanded="false">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M4 8h8M8 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-            新增事项
-          </button>
+          <div class="section-actions">
+            <button class="icon-btn" id="timelineHelpBtn" type="button" popovertarget="timelineHelp" aria-label="日程操作说明" title="日程操作说明">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M6.4 6.1a1.6 1.6 0 1 1 2.57 1.27c-.62.48-.97.78-.97 1.38" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                <circle cx="8" cy="11" r=".7" fill="currentColor"/>
+              </svg>
+            </button>
+            <button class="btn btn-primary add-plan-btn" id="addPlanBtn" type="button" aria-label="新增事项" title="新增事项">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4 8h8M8 4v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <div class="plan-form-slot" id="planFormSlot"></div>
-        <p class="timeline-empty-hint" id="planEmpty" hidden>还没有日程。点击「新增事项」，或双击时间轴上的空白处。</p>
-        <div class="timeline" id="timeline" role="group" aria-label="日程时间轴" title="双击空白处新建事项" hidden></div>
+        <p class="timeline-help" id="timelineHelp" popover>双击空白处添加，拖动上下边界调整时间。</p>
+        <div class="timeline" id="timeline" role="group" aria-label="日程时间轴" aria-describedby="timelineHelp" hidden></div>
       </section>
     </main>
+    <div class="popup-resize" id="popupResize" role="slider" tabindex="0" aria-label="调整弹窗高度" aria-orientation="vertical" title="向下拖动拉长弹窗"></div>
   </div>
 
   <div class="toast" id="toast" hidden>
@@ -135,10 +144,10 @@
         </div>
         <p class="form-error" id="planFormError" role="alert" hidden></p>
         <div class="form-actions">
-          <button class="btn btn-text btn-danger" type="button" data-action="delete" hidden>删除</button>
+          <button class="btn btn-text btn-danger" type="button" data-action="delete">删除</button>
           <span class="form-spacer"></span>
           <button class="btn btn-text" type="button" data-action="cancel">取消</button>
-          <button class="btn btn-primary" type="submit">添加</button>
+          <button class="btn btn-primary" type="submit">保存</button>
         </div>
       </form>
     </div>

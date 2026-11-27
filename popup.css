@@ -106,7 +106,7 @@
 
 html {
   width: 380px;
-  height: 520px;
+  height: var(--popup-height, 520px);
   background: var(--bg);
 }
 
@@ -159,6 +159,38 @@ button {
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+.popup-resize {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.popup-resize::before {
+  content: "";
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.popup-resize:hover,
+.popup-resize:active {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.popup-resize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* ---------- Header ---------- */
@@ -282,6 +314,28 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+#timelineHelpBtn {
+  anchor-name: --timeline-help;
+}
+
+.timeline-help {
+  position: fixed;
+  inset: 10px 14px auto auto;
+  position-anchor: --timeline-help;
+  top: anchor(bottom, 10px);
+  right: anchor(right, 14px);
+  width: max-content;
+  max-width: 240px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .collapse-btn {
@@ -607,12 +661,6 @@ button {
   border-color: var(--tint-ink);
 }
 
-.timeline-empty-hint {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
 .time-block.is-editing {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
@@ -633,7 +681,7 @@ button {
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 8px 36px 8px 14px;
+  padding: 12px 36px 12px 14px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1106,12 +1154,11 @@ body.is-dragging .block-check-hit {
 }
 
 .add-plan-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
   height: 30px;
-  padding: 0 9px;
-  white-space: nowrap;
+  padding: 0;
 }
 
 .add-plan-btn:disabled {
@@ -1127,7 +1174,7 @@ body.is-dragging .block-check-hit {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: 12px;
+  bottom: 28px;
   z-index: 20;
   min-height: 38px;
   padding: 7px 8px 7px 12px;

@@ -7,7 +7,11 @@
   const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
   const WEEKDAYS = "日一二三四五六";
   const SAVE_DELAY = 150;
-  const SCALE = 1.3;
+  const POPUP_HEIGHT = 520;
+  const MIN_POPUP_HEIGHT = 440;
+  const MAX_POPUP_HEIGHT = 600;
+  const RESIZE_STEP = 20;
+  const SCALE = 1.8;
   const TOP_PAD = 12;
   const MIN_DURATION = 30;
   const DRAG_STEP = 5;
@@ -32,11 +36,11 @@
     top3Toggle: $("top3Toggle"),
     planHeading: $("planHeading"),
     addPlanBtn: $("addPlanBtn"),
-    planEmpty: $("planEmpty"),
     timeline: $("timeline"),
     planFormSlot: $("planFormSlot"),
     planCount: $("planCount"),
     main: $("main"),
+    popupResize: $("popupResize"),
     toast: $("toast"),
     toastMsg: $("toastMsg"),
     toastAction: $("toastAction"),
@@ -47,7 +51,7 @@
 
   const state = {
     days: {},
-    ui: { top3Collapsed: false },
+    ui: { top3Collapsed: false, popupHeight: POPUP_HEIGHT },
     current: "",
     editor: null,
     saveTimer: 0,
@@ -389,7 +393,63 @@
     });
   }
 
-  
+
+  function setPopupHeight(height) {
+    const clamped = Math.max(MIN_POPUP_HEIGHT, Math.min(MAX_POPUP_HEIGHT, Math.round(height)));
+    state.ui.popupHeight = clamped;
+    document.documentElement.style.setProperty("--popup-height", `${clamped}px`);
+    els.popupResize.setAttribute("aria-valuenow", String(clamped));
+    els.popupResize.setAttribute("aria-valuetext", `${clamped} 像素`);
+  }
+
+  function bindPopupResize() {
+    const handle = els.popupResize;
+    handle.setAttribute("aria-valuemin", String(MIN_POPUP_HEIGHT));
+    handle.setAttribute("aria-valuemax", String(MAX_POPUP_HEIGHT));
+    setPopupHeight(state.ui.popupHeight);
+    let resizing = null;
+
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || resizing) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      resizing = {
+        id: event.pointerId,
+        startY: event.screenY,
+        height: state.ui.popupHeight
+      };
+    });
+
+    const updateResize = (event) => {
+      if (resizing?.id !== event.pointerId) return;
+      setPopupHeight(resizing.height + event.screenY - resizing.startY);
+    };
+    handle.addEventListener("pointermove", updateResize);
+    handle.addEventListener("pointerup", updateResize);
+    handle.addEventListener("lostpointercapture", (event) => {
+      if (resizing?.id !== event.pointerId) return;
+      if (state.ui.popupHeight !== resizing.height) persistUi();
+      resizing = null;
+    });
+
+    handle.addEventListener("keydown", (event) => {
+      if (resizing) return;
+      let next = state.ui.popupHeight;
+      switch (event.key) {
+        case "ArrowDown":
+        case "ArrowRight": next += RESIZE_STEP; break;
+        case "ArrowUp":
+        case "ArrowLeft": next -= RESIZE_STEP; break;
+        case "Home": next = MIN_POPUP_HEIGHT; break;
+        case "End": next = MAX_POPUP_HEIGHT; break;
+        default: return;
+      }
+      event.preventDefault();
+      const before = state.ui.popupHeight;
+      setPopupHeight(next);
+      if (state.ui.popupHeight !== before) persistUi();
+    });
+  }
 
   function timelineBounds(plans, options = {}) {
     let minStart = DAY_END;
@@ -408,7 +468,7 @@
       maxEnd = Math.max(maxEnd, current);
     }
     const viewStart = options.viewStart != null
-      ? Math.max(DAY_START, Math.min(options.viewStart, DAY_END - MIN_DURATION))
+      ? Math.max(DAY_START, Math.min(options.viewStart, minStart))
       : Math.max(DAY_START, minStart - VIEW_PAD);
     let viewEnd = Math.max(maxEnd + VIEW_PAD, viewStart + 60);
     if (options.viewEnd != null) viewEnd = Math.max(viewEnd, options.viewEnd);
@@ -541,7 +601,7 @@
       scheduleSave();
     }
 
-    renderPlans(day);
+    renderPlans(day, current);
     const plan = day.plans.find((item) => item.id === current.id);
     if (plan && plans) {
       els.liveStatus.textContent = `${plan.title} 调整为 ${plan.start} 到 ${plan.end}`;
@@ -579,13 +639,9 @@
     const errorEl = form.querySelector(".form-error");
     const deleteButton = form.querySelector('[data-action="delete"]');
     const cancelButton = form.querySelector('[data-action="cancel"]');
-    const submitButton = form.querySelector('button[type="submit"]');
-
     startInput.value = item.start;
     endInput.value = item.end;
     titleInput.value = item.title;
-    deleteButton.hidden = !item.id;
-    submitButton.textContent = item.id ? "保存" : "添加";
 
     const fields = [startInput, endInput, titleInput];
     const clearErrors = () => {
@@ -644,15 +700,13 @@
         return;
       }
 
-      const target = item.id ? item : { id: uid(), done: false };
-      Object.assign(target, { title, start, end });
-      if (!item.id) day.plans.push(target);
+      Object.assign(item, { title, start, end });
       day.plans.sort(comparePlans);
       state.editor = null;
       scheduleSave();
       renderPlans(day);
-      els.liveStatus.textContent = `${item.id ? "已保存" : "已添加"}：${title}`;
-      focusBlock(target.id);
+      els.liveStatus.textContent = `已保存：${title}`;
+      focusBlock(item.id);
     });
 
     cancelButton.addEventListener("click", () => closeEditor());
@@ -683,7 +737,6 @@
     state.editor = null;
     renderPlans(ensureDay());
     if (id) focusBlock(id);
-    else els.addPlanBtn.focus();
   }
 
   function deleteEditedPlan() {
@@ -769,12 +822,10 @@
     }, 0);
   }
 
-  function renderPlans(day) {
+  function renderPlans(day, view) {
     if (titleEdit) commitTitleEdit();
     els.addPlanBtn.disabled = Boolean(state.editor);
-    els.addPlanBtn.setAttribute("aria-expanded", String(Boolean(state.editor && !state.editor.id)));
-    els.planEmpty.hidden = day.plans.length > 0 || Boolean(state.editor);
-    renderTimeline(day.plans);
+    renderTimeline(day.plans, view);
 
     els.planFormSlot.textContent = "";
     if (state.editor) els.planFormSlot.appendChild(buildEditor(state.editor));
@@ -933,7 +984,7 @@
     });
 
     titleInput.addEventListener("keydown", (event) => {
-      if (!titleEdit || titleEdit.id !== plan.id) return;
+      if (!titleEdit || titleEdit.id !== plan.id || event.isComposing) return;
       if (event.key === "Enter") {
         event.preventDefault();
         commitTitleEdit(true);
@@ -1005,7 +1056,7 @@
     if (titleEl) titleEl.title = plan.title;
   }
 
-  function beginTitleEdit(planId) {
+  function beginTitleEdit(planId, { selectAll = false, preventScroll = false } = {}) {
     if (drag || state.editor) return;
     if (titleEdit) {
       if (titleEdit.id === planId) return;
@@ -1042,8 +1093,9 @@
     input.hidden = false;
     input.value = plan.title;
     block.classList.add("is-editing-title");
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
+    input.focus({ preventScroll });
+    if (selectAll) input.select();
+    else input.setSelectionRange(input.value.length, input.value.length);
   }
 
   function commitTitleEdit(focusPencil) {
@@ -1086,35 +1138,42 @@
 
     const rect = els.timeline.getBoundingClientRect();
     const viewStart = Number(els.timeline.dataset.viewStart);
-    let clicked = viewStart + (event.clientY - rect.top - TOP_PAD) / SCALE;
-    clicked = Math.max(
-      DAY_START,
-      Math.min(DAY_END - MIN_DURATION, snapToStep(clicked))
-    );
-
-    openNewPlan(clicked);
+    const viewEnd = Number(els.timeline.dataset.viewEnd);
+    const minute = viewStart + (event.clientY - rect.top - TOP_PAD) / SCALE;
+    const start = Math.max(DAY_START, snapToStep(minute));
+    addPlan(start, { viewStart, viewEnd });
   }
 
-  function openNewPlan(clicked) {
+  function addPlan(clicked, view) {
     if (state.editor || drag) return;
-    if (titleEdit) commitTitleEdit(false);
-
+    const day = ensureDay();
     let start = clicked;
     if (start == null) {
       start = state.current === todayKey() ? ceilToStep(nowDayMinutes()) : 9 * 60;
-      for (const plan of ensureDay().plans) {
+      for (const plan of day.plans) {
         if (start + MIN_DURATION <= dayMinutesOf(plan.start)) break;
         start = Math.max(start, ceilToStep(dayMinutesOf(plan.end)));
       }
     }
-    const fits = start <= DAY_END - MIN_DURATION;
-    state.editor = {
-      title: "",
-      start: fits ? formatMinutes(start) : "",
-      end: fits ? formatMinutes(start + MIN_DURATION) : ""
+    const end = start + MIN_DURATION;
+    if (end > DAY_END || overlapsPlan(day.plans, start, end)) {
+      showToast("这个位置放不下 30 分钟，请选更大的空档");
+      return;
+    }
+
+    const item = {
+      id: uid(),
+      title: "新事项",
+      start: formatMinutes(start),
+      end: formatMinutes(end),
+      done: false
     };
-    renderPlans(ensureDay());
-    focusEditor();
+    day.plans.push(item);
+    day.plans.sort(comparePlans);
+    scheduleSave();
+    renderPlans(day, view);
+    els.liveStatus.textContent = `已添加：${timeLabel(start)} 到 ${timeLabel(end)}`;
+    beginTitleEdit(item.id, { selectAll: true, preventScroll: Boolean(view) });
   }
 
   function renderAll() {
@@ -1207,7 +1266,7 @@
     els.nextBtn.addEventListener("click", () => changeDay(1));
     els.todayBtn.addEventListener("click", () => goToDate(todayKey()));
     els.top3Toggle.addEventListener("click", toggleTop3);
-    els.addPlanBtn.addEventListener("click", () => openNewPlan());
+    els.addPlanBtn.addEventListener("click", () => addPlan());
     els.timeline.addEventListener("dblclick", onTimelineDoubleClick);
 
     els.toastAction.addEventListener("click", () => {
@@ -1260,6 +1319,7 @@
     state.current = todayKey();
     bindTop3();
     bindChrome();
+    bindPopupResize();
     renderHeader();
 
     try {
@@ -1270,6 +1330,7 @@
       const ui = result && result[UI_KEY];
       state.days = normalizeDays(payload && payload.days);
       state.ui.top3Collapsed = Boolean(ui && ui.top3Collapsed);
+      if (Number.isFinite(ui?.popupHeight)) setPopupHeight(ui.popupHeight);
       state.storageReady = true;
     } catch (error) {
       console.error("读取失败", error);
